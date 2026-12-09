@@ -30,6 +30,24 @@ The SDK collects all streamed events, assembles stdout/stderr, and returns a sin
 | `Stderr`   | string | Captured standard error      |
 | `ExitCode` | int    | Process exit code            |
 
+### Standard input
+
+Set `ExecOptions.Stdin` with `Run` or `Stream` to send data to the command's
+standard input. The gateway writes the payload and then closes stdin. When
+`Stdin` is nil or empty, the command sees EOF immediately. This lets you pass
+larger inputs, such as a script, without putting them on the command line.
+`Interactive` returns `ErrorInvalidArgument` for a non-empty `Stdin` payload.
+Send interactive input with the session's `Write` method.
+
+The payload travels in the exec request, so the gateway's gRPC message limit
+applies to the whole request. Core v0.1.11 rejects requests over 1 MiB with an
+`OutOfRange` error.
+
+```go
+result, err := client.Exec().Run(ctx, "default", "sbx-123", []string{"sh", "-c", "cat > /tmp/input.txt"},
+    v1.ExecOptions{Stdin: []byte("hello\n")})
+```
+
 ## Stream
 
 Execute a command and process output chunks as they arrive.

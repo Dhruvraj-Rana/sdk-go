@@ -80,6 +80,29 @@ func TestSandboxCRUDAndExec(t *testing.T) {
 	require.Equal(t, 0, readResult.ExitCode)
 	require.Equal(t, "persisted\n", string(readResult.Stdout))
 	require.Empty(t, readResult.Stderr)
+
+	t.Run("stdin payload", func(t *testing.T) {
+		stdinCtx, stdinCancel := context.WithTimeout(ctx, 30*time.Second)
+		defer stdinCancel()
+
+		result, err := client.Exec().Run(stdinCtx, "default", name,
+			[]string{"cat"}, v1.ExecOptions{Stdin: []byte("from stdin\n")})
+		require.NoError(t, err, "cat should echo the stdin payload and exit after EOF")
+		require.Equal(t, 0, result.ExitCode)
+		require.Equal(t, "from stdin\n", string(result.Stdout))
+		require.Empty(t, result.Stderr)
+	})
+
+	t.Run("empty stdin", func(t *testing.T) {
+		stdinCtx, stdinCancel := context.WithTimeout(ctx, 30*time.Second)
+		defer stdinCancel()
+
+		result, err := client.Exec().Run(stdinCtx, "default", name, []string{"cat"})
+		require.NoError(t, err, "cat should see EOF immediately when no stdin payload is sent")
+		require.Equal(t, 0, result.ExitCode)
+		require.Empty(t, result.Stdout)
+		require.Empty(t, result.Stderr)
+	})
 }
 
 func TestSandboxGetNonexistentNotFound(t *testing.T) {

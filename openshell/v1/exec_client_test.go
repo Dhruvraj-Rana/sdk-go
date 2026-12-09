@@ -260,6 +260,44 @@ func TestExecRun_WithOptions(t *testing.T) {
 	assert.Equal(t, map[string]string{"FOO": "bar"}, mock.lastExecRequest.GetEnvironment())
 }
 
+func TestExecRun_WithStdin(t *testing.T) {
+	mock := newMockExecServer()
+	mock.execEvents = []*pb.ExecSandboxEvent{
+		{Payload: &pb.ExecSandboxEvent_Exit{Exit: &pb.ExecSandboxExit{ExitCode: 0}}},
+	}
+	client, cleanup := setupExecTest(t, mock)
+	defer cleanup()
+
+	opts := ExecOptions{Stdin: []byte("hello from stdin\n")}
+	_, err := client.Run(context.Background(), "default", "test-sandbox", []string{"cat"}, opts)
+	require.NoError(t, err)
+
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	assert.Equal(t, []byte("hello from stdin\n"), mock.lastExecRequest.GetStdin())
+}
+
+func TestExecStream_WithStdin(t *testing.T) {
+	mock := newMockExecServer()
+	mock.execEvents = []*pb.ExecSandboxEvent{
+		{Payload: &pb.ExecSandboxEvent_Exit{Exit: &pb.ExecSandboxExit{ExitCode: 0}}},
+	}
+	client, cleanup := setupExecTest(t, mock)
+	defer cleanup()
+
+	opts := ExecOptions{Stdin: []byte("streamed input\n")}
+	stream, err := client.Stream(context.Background(), "default", "test-sandbox", []string{"cat"}, opts)
+	require.NoError(t, err)
+	defer func() { _ = stream.Close() }()
+
+	_, err = stream.Next()
+	require.ErrorIs(t, err, io.EOF)
+
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	assert.Equal(t, []byte("streamed input\n"), mock.lastExecRequest.GetStdin())
+}
+
 func TestExecRun_NonZeroExit(t *testing.T) {
 	mock := newMockExecServer()
 	mock.execEvents = []*pb.ExecSandboxEvent{
@@ -379,7 +417,8 @@ func TestExecInteractive(t *testing.T) {
 	client, cleanup := setupExecTest(t, mock)
 	defer cleanup()
 
-	session, err := client.Interactive(context.Background(), "default", "test-sandbox", []string{"/bin/bash"}, 80, 24)
+	session, err := client.Interactive(context.Background(), "default", "test-sandbox",
+		[]string{"/bin/bash"}, 80, 24, ExecOptions{Stdin: []byte{}})
 	require.NoError(t, err)
 	require.NotNil(t, session)
 	defer func() { _ = session.Close() }()
@@ -719,6 +758,19 @@ func TestExecInteractive_ResolutionError(t *testing.T) {
 	_, err := client.Interactive(context.Background(), "default", "nonexistent", []string{"/bin/sh"}, 80, 24)
 	require.Error(t, err)
 	assert.True(t, IsNotFound(err))
+}
+
+func TestExecInteractive_RejectsStdinBeforeResolvingSandbox(t *testing.T) {
+	resolver := &stubSandboxResolver{
+		getErr: &StatusError{Code: ErrorNotFound, Message: "sandbox not found"},
+	}
+	client := newExecClient(stubConn(t), resolver)
+
+	session, err := client.Interactive(context.Background(), "default", "nonexistent",
+		[]string{"/bin/sh"}, 80, 24, ExecOptions{Stdin: []byte("echo hi\n")})
+	require.Error(t, err)
+	assert.True(t, IsInvalidArgument(err), "got %v", err)
+	assert.Nil(t, session)
 }
 
 func TestExecRun_EmptySandboxName(t *testing.T) {

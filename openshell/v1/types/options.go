@@ -131,4 +131,9 @@ type ExecOptions struct {
 	// command. The zero value (false) preserves login-shell behavior. Set it
 	// for automation and managed checks that need predictable startup behavior.
 	NoLoginShell bool
+	// Stdin supplies standard input for Run and Stream. The gateway writes
+	// the payload and closes stdin. A nil or empty payload gives immediate EOF.
+	// Interactive returns ErrorInvalidArgument for a non-empty Stdin payload.
+	// Send interactive input with the session's Write method.
+	Stdin []byte
 }
