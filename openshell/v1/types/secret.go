@@ -18,7 +18,7 @@ type Secret struct {
 	DeletionTimestamp *time.Time
 	Description       string
 	RefreshUse        *SecretRefreshUse
-	ValueUpdateTime   time.Time
+	ValueUpdatedAt    time.Time
 }
 
 // SecretRefreshUse describes how a secret may be used as provider refresh
@@ -30,9 +30,15 @@ type SecretRefreshUse struct {
 // SecretUpdate describes a partial secret update. Nil pointer fields are left
 // unchanged. A non-nil empty Labels map removes all labels.
 type SecretUpdate struct {
-	Value                   *string
-	Description             *string
-	Labels                  map[string]string
-	ExpectedResourceVersion *uint64
-	RequestID               string
+	Value       *string
+	Description *string
+	Labels      map[string]string
+	// ExpectedResourceVersion enables optimistic concurrency when nonzero.
+	// Zero skips the resource version check.
+	ExpectedResourceVersion uint64
+	// RequestID optionally supplies a nonzero, hyphenated UUID for durable
+	// at-most-once admission. Reusing it with the same payload replays the
+	// successful result for 24 hours; reusing it with a different payload
+	// returns a conflict.
+	RequestID string
 }

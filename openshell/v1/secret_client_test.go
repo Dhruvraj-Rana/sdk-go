@@ -79,7 +79,7 @@ func TestSecretUpdate(t *testing.T) {
 		Value:                   &value,
 		Description:             &description,
 		Labels:                  map[string]string{"environment": "production"},
-		ExpectedResourceVersion: &version,
+		ExpectedResourceVersion: version,
 		RequestID:               "934a7e0d-d9ba-4c7e-b606-e2e686768093",
 	})
 

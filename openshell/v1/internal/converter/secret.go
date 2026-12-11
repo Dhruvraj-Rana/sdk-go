@@ -15,8 +15,8 @@ func SecretFromProto(secret *pb.Secret) *types.Secret {
 	}
 
 	result := &types.Secret{
-		Description:     secret.GetDescription(),
-		ValueUpdateTime: TimeFromProto(secret.GetValueUpdateTime()),
+		Description:    secret.GetDescription(),
+		ValueUpdatedAt: TimeFromProto(secret.GetValueUpdateTime()),
 	}
 	if metadata := secret.GetMetadata(); metadata != nil {
 		result.ID = metadata.GetId()
@@ -46,7 +46,7 @@ func SecretUpdateToProto(update *types.SecretUpdate) *pb.UpdateSecretRequest {
 	request := &pb.UpdateSecretRequest{
 		Value:                   copyStringPtr(update.Value),
 		Description:             copyStringPtr(update.Description),
-		ExpectedResourceVersion: copyUint64Ptr(update.ExpectedResourceVersion),
+		ExpectedResourceVersion: uint64PtrIfNonzero(update.ExpectedResourceVersion),
 		RequestId:               update.RequestID,
 	}
 	if update.Labels != nil {
@@ -63,10 +63,10 @@ func copyStringPtr(value *string) *string {
 	return &result
 }
 
-func copyUint64Ptr(value *uint64) *uint64 {
-	if value == nil {
+func uint64PtrIfNonzero(value uint64) *uint64 {
+	if value == 0 {
 		return nil
 	}
-	result := *value
+	result := value
 	return &result
 }

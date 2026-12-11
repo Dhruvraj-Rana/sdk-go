@@ -55,17 +55,20 @@ func (c *fakeSecretClient) Update(_ context.Context, workspace, name string, upd
 	if err != nil {
 		return nil, err
 	}
-	if update.ExpectedResourceVersion != nil && *update.ExpectedResourceVersion != secret.ResourceVersion {
+	if update.ExpectedResourceVersion != 0 && update.ExpectedResourceVersion != secret.ResourceVersion {
 		return nil, &types.StatusError{
 			Code:    types.ErrorConflict,
 			Message: fmt.Sprintf("secret %q resource version does not match", name),
 		}
 	}
+	if update.Value == nil && update.Description == nil && update.Labels == nil {
+		return secret, nil
+	}
 	if update.Value != nil {
 		if *update.Value == "" {
 			return nil, &types.StatusError{Code: types.ErrorInvalidArgument, Message: "secret value must not be empty"}
 		}
-		secret.ValueUpdateTime = time.Now().UTC()
+		secret.ValueUpdatedAt = time.Now().UTC()
 	}
 	if update.Description != nil {
 		secret.Description = *update.Description

@@ -9,8 +9,8 @@ included in the response.
 ## Update
 
 `Update` applies only the fields whose pointers or maps are non-nil. Use a
-non-nil empty labels map to remove all labels. `ExpectedResourceVersion`
-provides optimistic concurrency when supplied.
+non-nil empty labels map to remove all labels. Set `ExpectedResourceVersion`
+to a nonzero version for optimistic concurrency; zero skips the check.
 
 ```go
 value := os.Getenv("NEW_API_KEY")
@@ -21,7 +21,7 @@ updated, err := client.Secrets().Update(ctx, "default", "provider-api-key", &v1.
     Value:                   &value,
     Description:             &description,
     Labels:                  map[string]string{"environment": "production"},
-    ExpectedResourceVersion: &expectedVersion,
+    ExpectedResourceVersion: expectedVersion,
     RequestID:               uuid.NewString(),
 })
 if err != nil {

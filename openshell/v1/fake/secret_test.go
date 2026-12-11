@@ -25,7 +25,7 @@ func TestSecretUpdate(t *testing.T) {
 		Description:     "old description",
 		Labels:          map[string]string{"rotation": "pending"},
 		ResourceVersion: 3,
-		ValueUpdateTime: time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC),
+		ValueUpdatedAt:  time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC),
 		RefreshUse:      &types.SecretRefreshUse{AllowedEndpoints: []string{"https://auth.example.com/token"}},
 	})
 
@@ -36,14 +36,14 @@ func TestSecretUpdate(t *testing.T) {
 		Value:                   &value,
 		Description:             &description,
 		Labels:                  map[string]string{"rotation": "complete"},
-		ExpectedResourceVersion: &version,
+		ExpectedResourceVersion: version,
 	})
 
 	require.NoError(t, err)
 	assert.Equal(t, "rotated", result.Description)
 	assert.Equal(t, map[string]string{"rotation": "complete"}, result.Labels)
 	assert.Equal(t, uint64(4), result.ResourceVersion)
-	assert.True(t, result.ValueUpdateTime.After(time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)))
+	assert.True(t, result.ValueUpdatedAt.After(time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)))
 	assert.Equal(t, []string{"https://auth.example.com/token"}, result.RefreshUse.AllowedEndpoints)
 }
 
@@ -89,12 +89,30 @@ func TestSecretUpdateRejectsResourceVersionMismatch(t *testing.T) {
 	version := uint64(1)
 
 	result, err := client.Update(context.Background(), "default", "api-key", &types.SecretUpdate{
-		ExpectedResourceVersion: &version,
+		ExpectedResourceVersion: version,
 	})
 
 	assert.Nil(t, result)
 	require.Error(t, err)
 	assert.True(t, types.IsConflict(err))
+}
+
+func TestSecretUpdateNoOpPreservesResourceVersion(t *testing.T) {
+	client, store := newTestSecretClient()
+	store.Insert("default", &types.Secret{
+		Name:            "api-key",
+		ResourceVersion: 8,
+	})
+
+	result, err := client.Update(context.Background(), "default", "api-key", &types.SecretUpdate{
+		ExpectedResourceVersion: 8,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, uint64(8), result.ResourceVersion)
+	stored, err := store.Get("default", "api-key")
+	require.NoError(t, err)
+	assert.Equal(t, uint64(8), stored.ResourceVersion)
 }
 
 func TestSecretUpdateRejectsEmptyValue(t *testing.T) {
